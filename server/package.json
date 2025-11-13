@@ -1,0 +1,28 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "main": "agent.js",
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon agent.js",
+    "start": "node agent.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@langchain/anthropic": "^1.0.0",
+    "@langchain/classic": "^1.0.2",
+    "@langchain/core": "^1.0.4",
+    "@langchain/langgraph": "^1.0.2",
+    "@langchain/openai": "^1.1.0",
+    "@langchain/textsplitters": "^1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "langchain": "^1.0.4",
+    "morgan": "^1.10.1",
+    "nodemon": "^3.1.11",
+    "zod": "^4.1.12"
+  }
+}
