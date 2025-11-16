@@ -1,51 +1,26 @@
 import "dotenv/config";
 import { ChatAnthropic } from "@langchain/anthropic";
 import { createAgent, tool } from "langchain";
-import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import { Document } from "@langchain/core/documents";
-import { OpenAIEmbeddings } from "@langchain/openai";
-import { MemoryVectorStore } from "@langchain/classic/vectorstores/memory";
-import * as z from "zod";
+import { z } from "zod";
+import { MemorySaver } from "@langchain/langgraph";
+import { addYTVideoToVectorStore, vectorStore } from "./embeddings.js";
 
 import data from "../data.js";
 
 const video1 = data[0];
-
-//1: load data
-const docs = [
-  new Document({
-    pageContent: video1.transcript,
-    metadata: { video_id: video1.video_id, source: video1.url },
-  }),
-];
-
-//2: split the video into chunks
-const splitter = new RecursiveCharacterTextSplitter({
-  chunkSize: 1000,
-  chunkOverlap: 200,
-});
-const chunks = await splitter.splitDocuments(docs);
-// console.log("chunks:", chunks);
-
-//3: embeding the chunks in vectors
-const embeddings = new OpenAIEmbeddings({
-  apiKey: process.env.OPENAI_API_KEY,
-  batchSize: 512, // Default value if omitted is 512. Max is 2048
-  model: "text-embedding-3-large",
-});
-
-//4:store vector into memmory
-const vectorStore = new MemoryVectorStore(embeddings);
-await vectorStore.addDocuments(chunks);
+// await addYTVideoToVectorStore(video1);
 
 // create tool for agent using langchain
 const retrievalTool = tool(
-  async ({ query }) => {
+  async ({ query }, { configurable: { video_id } }) => {
     console.log("Retrieving docs for query:--------------------------");
     console.log(query);
+    console.log(video_id);
 
     // retrieve chunks from vector store
-    const retrievedDocs = await vectorStore.similaritySearch(query, 3);
+    const retrievedDocs = await vectorStore.similaritySearch(query, 3, {
+      video_id,
+    });
 
     // merge them together
     const serializedDocs = retrievedDocs
@@ -53,14 +28,6 @@ const retrievalTool = tool(
       .join("\n\n");
 
     return serializedDocs;
-    //   const serialized = retrievedDocs
-    //     .map(
-    //       (doc) => `Source: ${doc.metadata.source}\nContent: ${doc.pageContent}`
-    //     )
-    //     .join("\n");
-
-    //   console.log("serialized:", serialized);
-    //   return [serialized, retrievedDocs];
   },
 
   {
@@ -73,32 +40,44 @@ const retrievalTool = tool(
   }
 );
 
-//  ChatAnthropic class from langchain
+// ChatModel of Anthropic
 const llm = new ChatAnthropic({
   //   model: "claude-3.5-sonnet-20240620",
   model: "claude-3-haiku-20240307",
   apiKey: process.env.ANTHROPIC_API_KEY,
   // temperature: 0.7,
-  maxTokens: 100,
+  // maxTokens: 100,
 });
 
-const systemPrompt = `Answer in 1-2 sentences maximum. Extract only the key fact requested.
-   Do not provide background information unless specifically asked.`;
+const systemPrompt = `You are an AI assistant who helps resolving user query based on the context available to you from a video transcript with source.
+  Provide the source of the information you are using to answer the question.
+  example : [source: https://www.youtube.com/watch?v=1bUy-1hGZpI]
+
+  Only answer based on the available context from file only.
+`;
+
+// The checkpointer is for persisting memory
+const checkpointer = new MemorySaver();
 
 // Create an agent using langchain
-const agent = createAgent({
+export const agent = createAgent({
   model: llm,
   tools: [retrievalTool],
   systemPrompt: systemPrompt,
+  checkpointer,
 });
 
-const response = await agent.invoke({
-  messages: [
-    {
-      role: "user",
-      content: "who is the founder of langchain when",
-    },
-  ],
-});
-// console.log(response);
-console.log(response.messages.at(-1)?.content);
+// const response = await agent.invoke(
+//   {
+//     messages: [
+//       {
+//         role: "user",
+//         content: "provide short  summary of this transcript",
+//       },
+//     ],
+//   },
+//   { configurable: { thread_id: 1, video_id: "1bUy-1hGZpI" } }
+// );
+
+// const agentResponse = response.messages.at(-1)?.content;
+// console.log(agentResponse);
