@@ -49,12 +49,14 @@ const llm = new ChatAnthropic({
   // maxTokens: 100,
 });
 
-const systemPrompt = `You are an AI assistant who helps resolving user query based on the context available to you from a video transcript with source.
-  Provide the source of the information you are using to answer the question.
+const systemPrompt = `You are an AI assistant who helps resolving user query based on the 
+context available to you from a video transcript with source.
+  
+Provide the source of the information you are using to answer the question.
   example : [source: https://www.youtube.com/watch?v=1bUy-1hGZpI]
 
   Only answer based on the available context from file only.
-`;
+  `;
 
 // The checkpointer is for persisting memory
 const checkpointer = new MemorySaver();
