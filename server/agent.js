@@ -5,7 +5,7 @@ import { z } from "zod";
 import { MemorySaver } from "@langchain/langgraph";
 import { addYTVideoToVectorStore, vectorStore } from "./embeddings.js";
 
-import data from "../data.js";
+import data from "./data.js";
 
 const video1 = data[0];
 // await addYTVideoToVectorStore(video1);

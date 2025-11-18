@@ -8,9 +8,15 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 
 //moddleware
+app.use(
+  cors({
+    origin: "*",
+    methods: "GET,POST,PUT,DELETE,OPTIONS",
+    allowedHeaders: "Content-Type, Authorization",
+  })
+);
 app.use(express.json());
 app.use(morgan("dev"));
-app.use(cors());
 
 // Routes
 app.get("/", (req, res) => {

@@ -1,0 +1,31 @@
+name: AI-YTChat
+region: eu-central-1
+yamlVersion: 2
+
+backend:
+  path: server
+  language:
+    name: js
+    packageManager: npm
+  environment:
+    API_URL: ${{ backend.functions.api.url }}
+
+  functions:
+    - name: api
+      path: ./
+      entry: index.js
+      type: httpServer
+      httpServer:
+        headers:
+          Access-Control-Allow-Origin: "*"
+          Access-Control-Allow-Methods: "GET,POST,PUT,DELETE,OPTIONS"
+          Access-Control-Allow-Headers: "Content-Type, Authorization"
+
+frontend:
+  path: client
+  publish: dist
+  scripts:
+    deploy: npm run build
+  environment:
+    VITE_API_URL: ${{ backend.functions.api.url }}
+  subdomain: purple-coloured-alpaca
