@@ -4,16 +4,38 @@ import { createAgent, tool } from "langchain";
 import { z } from "zod";
 import { MemorySaver } from "@langchain/langgraph";
 import { addYTVideoToVectorStore, vectorStore } from "./embeddings.js";
-
 import data from "./data.js";
+import { triggerYoutubeVideoScrape } from "./brightdata.js";
 
 const video1 = data[0];
 // await addYTVideoToVectorStore(video1);
 
-// create tool for agent using langchain
+//youtube scrape tool
+const youtubeScrapeTool = tool(
+  async ({ url }) => {
+    console.log(`🛠️Triggering YT video scrape Tool , url: ${url}`);
+
+    const snapshotId = await triggerYoutubeVideoScrape(url);
+    return snapshotId;
+  },
+  {
+    name: "triggerYoutubeVideoScrape",
+    description: `
+    Trigger the scraping of a youtube video using the url.
+    The tool start a scraping job, that usually takes around 7 seconds
+    The tool will return a snapshot/job id, that can be used to check the status of the scraping job
+    Before calling this tool, make sure that it is not already in the vector store
+  `,
+    schema: z.object({
+      url: z.string().describe("The url of the youtube video to scrape."),
+    }),
+  }
+);
+
+// retrieve transcript tool
 const retrievalTool = tool(
-  async ({ query }, { configurable: { video_id } }) => {
-    console.log("Retrieving docs for query:--------------------------");
+  async ({ query, video_id }, { configurable: {} }) => {
+    console.log("🛠️Retrive tool:-------------------------");
     console.log(query);
     console.log(video_id);
 
@@ -36,6 +58,7 @@ const retrievalTool = tool(
       "Retrieve the most relevant chunks of text from the transcript of a youtube video.",
     schema: z.object({
       query: z.string().describe("The query to search for."),
+      video_id: z.string().describe("The id of the video to retrieve from."),
     }),
   }
 );
@@ -64,8 +87,8 @@ const checkpointer = new MemorySaver();
 // Create an agent using langchain
 export const agent = createAgent({
   model: llm,
-  tools: [retrievalTool],
-  systemPrompt: systemPrompt,
+  tools: [retrievalTool, youtubeScrapeTool],
+  // systemPrompt: systemPrompt,
   checkpointer,
 });
 

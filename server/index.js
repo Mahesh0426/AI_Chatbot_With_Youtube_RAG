@@ -3,19 +3,26 @@ import cors from "cors";
 import "dotenv/config";
 import morgan from "morgan";
 import { agent } from "./agent.js";
+import { addYTVideoToVectorStore } from "./embeddings.js";
 
 const app = express();
 const PORT = process.env.PORT || 8000;
 
-//moddleware
-app.use(
-  cors({
-    origin: "*",
-    methods: "GET,POST,PUT,DELETE,OPTIONS",
-    allowedHeaders: "Content-Type, Authorization",
-  })
-);
-app.use(express.json());
+// CORS configuration - UPDATED
+const corsOptions = {
+  origin: [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "https://purple-coloured-alpaca.app.genez.io",
+  ],
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: false,
+};
+
+//middleware
+app.use(cors(corsOptions));
+app.use(express.json({ limit: "200mb" }));
 app.use(morgan("dev"));
 
 // Routes
@@ -32,9 +39,7 @@ app.post("/generate", async (req, res) => {
         "Missing required fields: query, video_id, and thread_id are required",
     });
   }
-
-  console.log("log", query);
-
+  // console.log("log", query);
   try {
     const response = await agent.invoke(
       {
@@ -49,11 +54,7 @@ app.post("/generate", async (req, res) => {
     );
 
     const agentResponse = response.messages.at(-1)?.content;
-    console.log(agentResponse);
-
-    if (!agentResponse) {
-      return res.status(500).json({ error: "No response from agent" });
-    }
+    console.log("Agent Response:", agentResponse);
 
     if (!agentResponse) {
       return res.status(500).json({ error: "No response from agent" });
@@ -70,18 +71,40 @@ app.post("/generate", async (req, res) => {
   }
 });
 
+//webhook
+app.post("/webhook", async (req, res) => {
+  console.log("req:", req.body);
+
+  await Promise.all(
+    req.body.map(async (video) => {
+      addYTVideoToVectorStore(video);
+    })
+  );
+  res.send("ok");
+});
+
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error("Unhandled error:", err);
   res.status(500).json({ error: "Internal server error" });
 });
 
+// Only start server if not in serverless environment
+if (process.env.NODE_ENV !== "production") {
+  app.listen(PORT, (error) => {
+    return !error
+      ? console.log(`server is running at http://localhost:${PORT}`)
+      : console.log(error);
+  });
+}
+
+export default app;
 //server listen
-app.listen(PORT, (error) => {
-  return !error
-    ? console.log(`server is running at http://localhost:${PORT}`)
-    : console.log(error);
-});
+// app.listen(PORT, (error) => {
+//   return !error
+//     ? console.log(`server is running at http://localhost:${PORT}`)
+//     : console.log(error);
+// });
 
 //test this qpi endpoints
 
